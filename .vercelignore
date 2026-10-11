@@ -11,3 +11,5 @@ staticfiles/
 *.gpg
 backup*
 restauracao/
+.venv/
+__pycache__/
