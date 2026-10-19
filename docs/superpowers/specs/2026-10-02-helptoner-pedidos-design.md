@@ -142,9 +142,9 @@ Também faltam operações básicas: não dá para editar cadastros, repor estoq
 ### 3.7 Clientes
 
 - **Tipo:** Pessoa (CPF) ou Empresa (CNPJ).
-- **Documento:** guardado só com os dígitos, com validação dos dígitos verificadores e sem duplicidade.
-- **Obrigatórios:** tipo, documento e nome ou razão social.
-- **Opcionais:** telefone, e-mail, endereço completo (CEP, logradouro, número, complemento, bairro, cidade e UF) e observações.
+- **Documento:** guardado só com os dígitos, com validação dos dígitos verificadores quando preenchido e sem duplicidade (vários clientes podem ficar sem documento).
+- **Nenhum campo é obrigatório** (decisão 27). Documento e nome servem para identificar o cliente, mas um pedido pode ser confirmado mesmo sem eles.
+- **Opcionais:** nome ou razão social, documento, telefone 1, telefone 2 (WhatsApp), e-mail, se exige nota fiscal (NF), endereço completo (CEP, logradouro, número, complemento, bairro, cidade e UF) e observações.
 - **Código:** gerado automaticamente.
 - **Exclusão:** clientes são inativados, nunca excluídos. Inativos não aparecem na busca do pedido. Um rascunho cujo cliente foi inativado não pode ser confirmado, e a tela explica o motivo.
 
@@ -468,7 +468,7 @@ Cada regra recebe o teste **antes** do código. Os testes rodam no PostgreSQL, i
 | Entidade | Campos principais | Regras no banco |
 |---|---|---|
 | **Usuario** (modelo próprio, login por e-mail) | nome, e-mail, ativo, deve_trocar_senha, grupos (Administrador ou Vendedor) | e-mail único |
-| **Cliente** | codigo (automático), tipo (PF/PJ), nome, documento (só dígitos), telefone, email, cep, logradouro, numero, complemento, bairro, cidade, uf, observacoes, ativo | documento único |
+| **Cliente** | codigo (automático), tipo (PF/PJ), nome, documento (só dígitos, pode ficar vazio), telefone, telefone2 (WhatsApp), email, exige_nf, cep, logradouro, numero, complemento, bairro, cidade, uf, observacoes, ativo | documento único entre quem tem documento (vários podem ficar sem) |
 | **Produto** | codigo, descricao, marca, preco (12,2), custo_medio (14,4), estoque (inteiro), ativo | codigo único; `CHECK estoque >= 0`; `CHECK preco >= 0` |
 | **MovimentoEstoque** | produto, tipo, quantidade (> 0), custo_unitario (14,4), estoque_apos, custo_medio_apos, pedido (opcional), usuario, motivo, criado_em | `CHECK quantidade > 0` |
 | **ContadorPedido** | ultimo_numero | linha única, travada na confirmação |
@@ -521,6 +521,7 @@ Valores em dinheiro usam `DecimalField`. Datas são gravadas com fuso horário (
 | 24 | Cliente ou produto inativado: o rascunho não pode ser confirmado, e a tela explica o motivo | Revisão de 03/10/2026, aprovada por Lucas |
 | 25 | Estoque inicial uma vez só por produto; ajuste positivo só depois de um estoque inicial ou de uma entrada | Revisão de 03/10/2026, aprovada por Lucas |
 | 26 | Confiar neste computador por 30 dias (2FA continua obrigatório) | Pedido do Lucas, 10/10/2026 |
+| 27 | Cadastro de cliente sem nenhum campo obrigatório; telefone 1 e telefone 2 (WhatsApp); caixa "NF" para marcar cliente que exige nota fiscal, sem bloquear a confirmação do pedido | Pedido do Lucas, 19/10/2026 |
 
 ## 14. Pontos em aberto (revisão final)
 
