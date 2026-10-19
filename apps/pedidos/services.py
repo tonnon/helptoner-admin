@@ -276,7 +276,7 @@ def confirmar_pedido(pedido_id: int, usuario) -> Pedido:
 
         # 2. Cliente e produtos continuam ativos (§3.7, §3.8).
         if not pedido.cliente.ativo:
-            motivos.append(f"O cliente {pedido.cliente.nome} foi inativado. Escolha outro cliente.")
+            motivos.append(f"O cliente {pedido.cliente} foi inativado. Escolha outro cliente.")
         motivos += [
             f"O produto {item.codigo} foi inativado. Remova-o do pedido."
             for item in itens
@@ -422,7 +422,7 @@ def repetir_pedido(pedido_id: int, usuario) -> Pedido:
         raise RegraDeNegocio("Só pedidos confirmados ou cancelados podem ser repetidos.")
     if original.cliente is not None and not original.cliente.ativo:
         raise RegraDeNegocio(
-            f"O cliente {original.cliente.nome} está inativo. "
+            f"O cliente {original.cliente} está inativo. "
             "Reative o cliente antes de repetir o pedido."
         )
     with transaction.atomic():

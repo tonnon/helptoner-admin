@@ -68,7 +68,7 @@ def _aviso_de_cancelamento(doc: DocumentoPDF, pedido: Pedido) -> None:
 def _cliente(doc: DocumentoPDF, cliente: Cliente) -> None:
     doc.secao("Cliente")
     doc.set_font(FONTE, "B", 11)
-    doc.multi_cell(0, 6, cliente.nome, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    doc.multi_cell(0, 6, cliente.nome or "(sem nome)", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     doc.set_font(FONTE, "", CORPO)
     doc.set_text_color(*TEXTO_2)
     for linha in _linhas_do_cliente(cliente):
@@ -80,8 +80,12 @@ def _cliente(doc: DocumentoPDF, cliente: Cliente) -> None:
 def _linhas_do_cliente(cliente: Cliente) -> list[str]:
     """Documento, contato e endereço do cadastro; o que está em branco não vira linha."""
     rotulo = "CPF" if cliente.tipo == TipoPessoa.PF else "CNPJ"
+    documento = ""
+    if cliente.documento:
+        documento = f"{rotulo} {formatar_documento(cliente.tipo, cliente.documento)}"
     contato = [
         f"Telefone {cliente.telefone}" if cliente.telefone else "",
+        f"WhatsApp {cliente.telefone2}" if cliente.telefone2 else "",
         f"E-mail {cliente.email}" if cliente.email else "",
     ]
     rua = ", ".join(parte for parte in (cliente.logradouro, cliente.numero) if parte)
@@ -91,7 +95,8 @@ def _linhas_do_cliente(cliente: Cliente) -> list[str]:
     cep = f"CEP {_formatar_cep(cliente.cep)}" if cliente.cep else ""
     bairro_e_cidade = " - ".join(parte for parte in (cliente.bairro, cidade, cep) if parte)
     linhas = [
-        f"{rotulo} {formatar_documento(cliente.tipo, cliente.documento)}",
+        "Emitir nota fiscal" if cliente.exige_nf else "",
+        documento,
         " · ".join(parte for parte in contato if parte),
         rua,
         bairro_e_cidade,

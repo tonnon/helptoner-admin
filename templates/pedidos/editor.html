@@ -102,8 +102,8 @@ hx-swap-oob quando saem nessa resposta. As buscas com sugestões usam static/js/
     <div class="cliente-escolhido" data-cliente-escolhido>
       <span class="cliente-ini" aria-hidden="true">{{ pedido.cliente.nome|iniciais }}</span>
       <div class="min-w-0">
-        <b>{{ pedido.cliente.nome }}</b>
-        <small>{% if pedido.cliente.tipo == "PF" %}CPF{% else %}CNPJ{% endif %} {{ pedido.cliente.documento|documento:pedido.cliente.tipo }}{% if pedido.cliente.cidade %} · {{ pedido.cliente.cidade }}{% if pedido.cliente.uf %}/{{ pedido.cliente.uf }}{% endif %}{% endif %}</small>
+        <b>{{ pedido.cliente.nome|default:"(sem nome)" }}</b>{% if pedido.cliente.exige_nf %} <span class="etiqueta-azul">NF</span>{% endif %}
+        <small>{% if pedido.cliente.documento %}{% if pedido.cliente.tipo == "PF" %}CPF{% else %}CNPJ{% endif %} {{ pedido.cliente.documento|documento:pedido.cliente.tipo }}{% else %}Sem documento{% endif %}{% if pedido.cliente.cidade %} · {{ pedido.cliente.cidade }}{% if pedido.cliente.uf %}/{{ pedido.cliente.uf }}{% endif %}{% endif %}</small>
       </div>
       <button type="button" class="btn-sec" data-trocar-cliente>Trocar</button>
     </div>
@@ -254,7 +254,7 @@ hx-swap-oob quando saem nessa resposta. As buscas com sugestões usam static/js/
 {% for cliente in clientes %}
   <button type="button" id="opcao-cliente-{{ cliente.pk }}" class="sug" role="option" aria-selected="false" tabindex="-1"
           hx-post="{% url 'pedidos:definir_cliente' pedido.pk %}" hx-vals='{"cliente_id": "{{ cliente.pk }}"}' hx-target="#itens" hx-swap="outerHTML">
-    <span class="min-w-0"><b>{{ cliente.nome|realce:busca }}</b><small>{% if cliente.tipo == "PF" %}CPF{% else %}CNPJ{% endif %} {% with doc=cliente.documento|documento:cliente.tipo %}{{ doc|realce:busca }}{% endwith %}</small></span>
+    <span class="min-w-0"><b>{{ cliente.nome|default:"(sem nome)"|realce:busca }}</b><small>{% if cliente.documento %}{% if cliente.tipo == "PF" %}CPF{% else %}CNPJ{% endif %} {% with doc=cliente.documento|documento:cliente.tipo %}{{ doc|realce:busca }}{% endwith %}{% else %}Sem documento{% endif %}</small></span>
     {% if cliente.cidade %}<span class="dir"><small>{{ cliente.cidade }}{% if cliente.uf %}/{{ cliente.uf }}{% endif %}</small></span>{% endif %}
   </button>
 {% empty %}

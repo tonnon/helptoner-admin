@@ -34,8 +34,10 @@ então não tem PDF), nos confirmados e cancelados.
   <section class="cartao fx fx-1 mt-4" aria-labelledby="dados">
     <h2 id="dados" class="text-base font-bold">Cliente</h2>
     {% if pedido.cliente %}
-      <p class="mt-2 font-semibold">{{ pedido.cliente.nome }}</p>
-      <p class="text-sm text-texto-2">{% if pedido.cliente.tipo == "PF" %}CPF{% else %}CNPJ{% endif %} <span class="num">{{ pedido.cliente.documento|documento:pedido.cliente.tipo }}</span>{% if pedido.cliente.telefone %} · {{ pedido.cliente.telefone }}{% endif %}{% if pedido.cliente.email %} · {{ pedido.cliente.email }}{% endif %}</p>
+      <p class="mt-2 font-semibold">{{ pedido.cliente.nome|default:"(sem nome)" }}{% if pedido.cliente.exige_nf %} <span class="etiqueta-azul">NF</span>{% endif %}</p>
+      {% if pedido.cliente.documento or pedido.cliente.contato %}
+        <p class="text-sm text-texto-2">{% if pedido.cliente.documento %}{% if pedido.cliente.tipo == "PF" %}CPF{% else %}CNPJ{% endif %} <span class="num">{{ pedido.cliente.documento|documento:pedido.cliente.tipo }}</span>{% endif %}{% if pedido.cliente.contato %}{% if pedido.cliente.documento %} · {% endif %}{{ pedido.cliente.contato }}{% endif %}</p>
+      {% endif %}
       {% if pedido.cliente.cidade %}<p class="text-sm text-texto-2">{{ pedido.cliente.cidade }}{% if pedido.cliente.uf %}/{{ pedido.cliente.uf }}{% endif %}</p>{% endif %}
     {% else %}
       <p class="mt-2 text-sm text-texto-2">Sem cliente.</p>

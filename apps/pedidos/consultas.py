@@ -32,7 +32,7 @@ def avisos_do_rascunho(pedido: Pedido) -> Avisos:
     if pedido.cliente_id is not None:
         cliente = Cliente.objects.only("nome", "ativo").get(pk=pedido.cliente_id)
         if not cliente.ativo:
-            gerais.append(f"O cliente {cliente.nome} foi inativado. Escolha outro cliente.")
+            gerais.append(f"O cliente {cliente} foi inativado. Escolha outro cliente.")
 
     itens = list(pedido.itens.select_related("produto"))
     por_item = {}
