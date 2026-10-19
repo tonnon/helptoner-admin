@@ -6,9 +6,9 @@ from .models import Cliente, Produto
 
 @admin.register(Cliente)
 class ClienteAdmin(SimpleHistoryAdmin):
-    list_display = ("nome", "documento", "cidade", "uf", "ativo")
+    list_display = ("nome", "documento", "cidade", "uf", "exige_nf", "ativo")
     search_fields = ("nome", "documento")
-    list_filter = ("ativo", "tipo")
+    list_filter = ("ativo", "tipo", "exige_nf")
 
 
 @admin.register(Produto)

@@ -14,8 +14,9 @@ def mensagem_documento_repetido(outro) -> str:
 
 
 class ClienteForm(forms.ModelForm):
-    # Sem o limite de 14: a pessoa digita com a máscara (18 caracteres no CNPJ).
-    documento = forms.CharField(label="CPF/CNPJ", max_length=30)
+    # Sem o limite de 14: a pessoa digita com a máscara (18 caracteres no CNPJ). Não obrigatório
+    # (decisão 27): required=False sobrescreve o padrão do CharField do Django.
+    documento = forms.CharField(label="CPF/CNPJ", max_length=30, required=False)
     cep = forms.CharField(label="CEP", max_length=20, required=False)
 
     class Meta:
@@ -25,7 +26,9 @@ class ClienteForm(forms.ModelForm):
             "nome",
             "documento",
             "telefone",
+            "telefone2",
             "email",
+            "exige_nf",
             "cep",
             "logradouro",
             "numero",
@@ -43,7 +46,12 @@ class ClienteForm(forms.ModelForm):
         self.fields["tipo"].choices = [c for c in self.fields["tipo"].choices if c[0]]
         # O Django 6.1 traz a opção vazia em inglês ("- Select an option -"), que não cabe.
         self.fields["uf"].choices = [("", "—"), *UFS]
-        for nome, mascara in (("documento", "cnpj"), ("cep", "cep"), ("telefone", "telefone")):
+        for nome, mascara in (
+            ("documento", "cnpj"),
+            ("cep", "cep"),
+            ("telefone", "telefone"),
+            ("telefone2", "telefone"),
+        ):
             self.fields[nome].widget.attrs["data-mascara"] = mascara
         self.fields["nome"].widget.attrs["autocomplete"] = "off"
 

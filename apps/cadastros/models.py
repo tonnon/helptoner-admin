@@ -43,11 +43,21 @@ UFS = [(sigla, sigla) for sigla in SIGLAS_UF]
 
 
 class Cliente(models.Model):
+    # Pedido do Lucas (19/10/2026): nenhum campo do cadastro de cliente é obrigatório (decisão 27).
+    # O nome e o documento são informativos; quem vende completa quando tiver a informação.
     tipo = models.CharField("Tipo", max_length=2, choices=TipoPessoa, default=TipoPessoa.PJ)
-    nome = models.CharField("Nome", max_length=200)
-    documento = models.CharField("CPF/CNPJ", max_length=14, unique=True)
-    telefone = models.CharField("Telefone", max_length=30, blank=True)
+    nome = models.CharField("Nome", max_length=200, blank=True)
+    # null=True além de blank=True: em branco vira None (clean() abaixo), porque o PostgreSQL
+    # permite vários NULL numa coluna "unique", mas não vários "" (string vazia).
+    documento = models.CharField("CPF/CNPJ", max_length=14, unique=True, blank=True, null=True)
+    telefone = models.CharField("Telefone 1", max_length=30, blank=True)
+    telefone2 = models.CharField(
+        "Telefone 2", max_length=30, blank=True, help_text="Para contato pelo WhatsApp."
+    )
     email = models.EmailField("E-mail", blank=True)
+    exige_nf = models.BooleanField(
+        "NF", default=False, help_text="Marque quando o cliente exige nota fiscal."
+    )
     cep = models.CharField("CEP", max_length=8, blank=True)
     logradouro = models.CharField("Logradouro", max_length=200, blank=True)
     numero = models.CharField("Número", max_length=20, blank=True)
@@ -68,11 +78,21 @@ class Cliente(models.Model):
         verbose_name_plural = "clientes"
 
     def __str__(self):
-        return self.nome
+        return self.nome or "(sem nome)"
 
     @property
     def codigo(self) -> int:
         return self.pk
+
+    @property
+    def contato(self) -> str:
+        """Telefone 1, WhatsApp e e-mail, só o que estiver preenchido, para o detalhe do pedido."""
+        partes = [
+            self.telefone,
+            f"WhatsApp {self.telefone2}" if self.telefone2 else "",
+            self.email,
+        ]
+        return " · ".join(parte for parte in partes if parte)
 
     def clean(self):
         erros = {}
@@ -81,6 +101,8 @@ class Cliente(models.Model):
                 self.documento = validar_documento(self.tipo, self.documento)
             except ValidationError as erro:
                 erros["documento"] = erro.messages
+        else:
+            self.documento = None
         if self.cep:
             self.cep = normalizar_documento(self.cep)
             if not (len(self.cep) == 8 and self.cep.isdigit()):
