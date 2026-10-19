@@ -1,5 +1,6 @@
 import pytest
 
+from apps.cadastros.models import Cliente
 from apps.pedidos.models import Pedido
 from tests.apoio import (
     com_estoque,
@@ -34,6 +35,31 @@ def test_detalhe_do_pedido(client_vendedor, vendedor):
     ]:
         assert trecho in html
     assert "Cancelar pedido" not in html and "Lucro" not in html
+
+
+def test_cliente_sem_nome_nem_documento_nao_quebra_a_pagina(client_vendedor, vendedor):
+    cli = Cliente.objects.create(tipo="PJ", nome="", documento=None)
+    ped = montar_pedido_confirmado(
+        vendedor, cliente=cli, itens=[(com_estoque(criar_produto(), 5), 1)]
+    )
+    html = client_vendedor.get(f"/pedidos/{ped.pk}/").content.decode()
+    assert "(sem nome)" in html
+    assert "CPF" not in html and "CNPJ" not in html
+
+
+def test_cliente_com_whatsapp_e_nf(client_vendedor, vendedor):
+    cli = criar_cliente(
+        "Papelaria Central Ltda",
+        documento="11222333000181",
+        telefone2="(19) 99999-0000",
+        exige_nf=True,
+    )
+    ped = montar_pedido_confirmado(
+        vendedor, cliente=cli, itens=[(com_estoque(criar_produto(), 5), 1)]
+    )
+    html = client_vendedor.get(f"/pedidos/{ped.pk}/").content.decode()
+    assert "WhatsApp (19) 99999-0000" in html
+    assert '<span class="etiqueta-azul">NF</span>' in html
 
 
 def test_desconto_em_reais_sem_percentual(client_vendedor, vendedor):

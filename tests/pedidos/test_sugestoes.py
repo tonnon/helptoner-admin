@@ -35,6 +35,14 @@ def test_sugestoes_de_cliente_com_realce_e_sem_inativos(client_vendedor, rascunh
     assert "Inativo" not in html and f"opcao-cliente-{inativo.pk}" not in html
 
 
+def test_sugestao_de_cliente_sem_documento_mostra_sem_documento(client_vendedor, rascunho):
+    criar_cliente("Cliente Avulso", documento="")
+    html = client_vendedor.get(
+        f"/pedidos/{rascunho.pk}/sugestoes/clientes/?q=avulso"
+    ).content.decode()
+    assert "Sem documento" in html
+
+
 def test_produto_inativo_fica_fora_das_sugestoes(client_vendedor, rascunho):
     com_estoque(criar_produto("CE285A"), 5)
     inativo = criar_produto("CE285X", descricao="Toner HP 85X Preto", ativo=False)

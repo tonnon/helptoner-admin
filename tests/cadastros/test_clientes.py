@@ -58,9 +58,41 @@ def test_editar_sem_mudar_o_documento_nao_acusa_repetido(client_vendedor):
     assert c.nome == "Novo nome"
 
 
-def test_obrigatorios(client_vendedor):
+def test_nada_e_obrigatorio_alem_do_tipo(client_vendedor):
+    # Decisão 27: o cadastro de cliente não tem campo obrigatório.
     r = client_vendedor.post("/clientes/novo/", {"tipo": "PF"})
-    assert r.content.decode().count("Este campo é obrigatório.") == 2  # documento e nome
+    assert "Este campo é obrigatório." not in r.content.decode()
+    assert r.status_code == 302
+    c = Cliente.objects.get()
+    assert (c.nome, c.documento) == ("", None)
+
+
+def test_varios_clientes_sem_documento_nao_colidem(client_vendedor):
+    client_vendedor.post("/clientes/novo/", {"tipo": "PJ", "nome": "Primeiro"})
+    r = client_vendedor.post("/clientes/novo/", {"tipo": "PJ", "nome": "Segundo"})
+    assert r.status_code == 302
+    assert Cliente.objects.count() == 2
+    assert list(Cliente.objects.values_list("documento", flat=True)) == [None, None]
+
+
+def test_telefone2_e_exige_nf_sao_gravados(client_vendedor):
+    client_vendedor.post(
+        "/clientes/novo/",
+        {
+            "tipo": "PJ",
+            "nome": "Papelaria Central Ltda",
+            "telefone": "(19) 3232-1000",
+            "telefone2": "(19) 99999-0000",
+            "exige_nf": "on",
+        },
+    )
+    c = Cliente.objects.get()
+    assert (c.telefone, c.telefone2, c.exige_nf) == ("(19) 3232-1000", "(19) 99999-0000", True)
+
+
+def test_exige_nf_fica_desmarcada_por_padrao(client_vendedor):
+    client_vendedor.post("/clientes/novo/", {"tipo": "PJ", "nome": "Papelaria"})
+    assert Cliente.objects.get().exige_nf is False
 
 
 def test_inativar_e_reativar(client_vendedor):
@@ -212,3 +244,25 @@ def test_uf_vazia_aparece_em_portugues_e_curta(client_vendedor):
     html = client_vendedor.get("/clientes/novo/").content.decode()
     assert "Select an option" not in html
     assert '<option value="" selected>—</option>' in html
+
+
+def test_cliente_sem_nome_aparece_como_sem_nome(client_vendedor):
+    c = criar_cliente("")
+    r = client_vendedor.get("/clientes/?inativos=1", headers={"HX-Request": "true"})
+    html = r.content.decode()
+    assert "(sem nome)" in html
+    html_edicao = client_vendedor.get(f"/clientes/{c.pk}/").content.decode()
+    assert "(sem nome)" in html_edicao
+
+
+def test_cliente_com_nf_mostra_a_etiqueta_na_lista(client_vendedor):
+    criar_cliente("Papelaria Central Ltda", exige_nf=True)
+    criar_cliente("Gráfica Rápida", exige_nf=False)
+    html = client_vendedor.get("/clientes/", headers={"HX-Request": "true"}).content.decode()
+    assert html.count('class="etiqueta-azul">NF<') == 1
+
+
+def test_documento_em_branco_vira_none_no_modelo(db):
+    c = Cliente(tipo="PJ", nome="Sem documento", documento="")
+    c.full_clean()
+    assert c.documento is None

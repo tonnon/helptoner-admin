@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 from pypdf import PdfReader
 
+from apps.cadastros.models import Cliente
 from apps.core.formatacao import data_hora_br
 from apps.pedidos.models import Pedido
 from apps.pedidos.pdf import gerar_pdf_pedido
@@ -105,6 +106,33 @@ def test_pdf_de_pessoa_fisica_sem_contato_nem_endereco(vendedor):
     # O que o cadastro não tem não vira linha vazia nem "None".
     for ausente in ["CNPJ", "Telefone", "E-mail", "CEP", "None"]:
         assert ausente not in texto
+
+
+def test_pdf_de_cliente_sem_nome_nem_documento(vendedor):
+    # Decisão 27: nenhum campo do cliente é obrigatório.
+    cli = Cliente.objects.create(tipo="PJ", nome="", documento=None)
+    ped = montar_pedido_confirmado(
+        vendedor, cliente=cli, itens=[(com_estoque(criar_produto(), 5), 1)]
+    )
+    texto = texto_do_pdf(gerar_pdf_pedido(ped))
+    assert "(sem nome)" in texto
+    for ausente in ["CPF", "CNPJ", "None"]:
+        assert ausente not in texto
+
+
+def test_pdf_mostra_whatsapp_e_nf(vendedor):
+    cli = criar_cliente(
+        "Papelaria Central Ltda",
+        documento="11222333000181",
+        telefone2="(19) 99999-0000",
+        exige_nf=True,
+    )
+    ped = montar_pedido_confirmado(
+        vendedor, cliente=cli, itens=[(com_estoque(criar_produto(), 5), 1)]
+    )
+    texto = texto_do_pdf(gerar_pdf_pedido(ped))
+    assert "WhatsApp (19) 99999-0000" in texto
+    assert "Emitir nota fiscal" in texto
 
 
 @pytest.mark.parametrize(

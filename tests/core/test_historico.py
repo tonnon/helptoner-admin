@@ -46,7 +46,7 @@ def test_alteracao_de_texto_mostra_rotulo_e_valores(administrador):
     c.telefone = "2222"
     c._history_user = administrador
     c.save()
-    assert _hoje("cliente")[0].descricao == "Cliente Papelaria Central Ltda: telefone 1111 → 2222"
+    assert _hoje("cliente")[0].descricao == "Cliente Papelaria Central Ltda: telefone 1 1111 → 2222"
 
 
 def test_acoes_sobre_funcionarios(administrador, vendedor):
@@ -115,15 +115,15 @@ def test_mudanca_de_superusuario_sem_motivo_aparece(vendedor):
 
 
 def test_reativado_e_juncao_de_mudancas(administrador):
-    c = criar_cliente(telefone="1", ativo=False)
+    c = criar_cliente(telefone="3333", ativo=False)
     c.ativo = True
     c.save()
     assert _hoje("cliente")[0].descricao == "Cliente Papelaria Central Ltda reativado"
     c.ativo = False
-    c.telefone = "2"
+    c.telefone = "4444"
     c.save()
     assert _hoje("cliente")[0].descricao == (
-        "Cliente Papelaria Central Ltda: inativado; telefone 1 → 2"
+        "Cliente Papelaria Central Ltda: inativado; telefone 1 3333 → 4444"
     )
 
 
