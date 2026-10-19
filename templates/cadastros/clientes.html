@@ -30,15 +30,16 @@ esqueleto e o HTMX busca o pedaço "resultados" na mesma URL. A busca roda enqua
   <div class="cartao fx">
     <table class="tabela-responsiva">
       <thead>
-        <tr><th>Nome</th><th class="num">CPF/CNPJ</th><th>Cidade/UF</th><th>Telefone</th><th>Situação</th></tr>
+        <tr><th>Nome</th><th class="num">CPF/CNPJ</th><th>Cidade/UF</th><th>Telefone</th><th>NF</th><th>Situação</th></tr>
       </thead>
       <tbody>
         {% for cliente in pagina %}
           <tr>
-            <td data-rotulo="Nome"><a href="{% url 'cadastros:cliente_editar' cliente.pk %}" class="font-semibold hover:text-azul hover:underline">{{ cliente.nome }}</a></td>
+            <td data-rotulo="Nome"><a href="{% url 'cadastros:cliente_editar' cliente.pk %}" class="font-semibold hover:text-azul hover:underline">{{ cliente.nome|default:"(sem nome)" }}</a></td>
             <td data-rotulo="CPF/CNPJ" class="num">{{ cliente.documento|documento:cliente.tipo }}</td>
             <td data-rotulo="Cidade/UF">{{ cliente.cidade }}{% if cliente.cidade and cliente.uf %}/{% endif %}{{ cliente.uf }}</td>
             <td data-rotulo="Telefone">{{ cliente.telefone }}</td>
+            <td data-rotulo="NF">{% if cliente.exige_nf %}<span class="etiqueta-azul">NF</span>{% endif %}</td>
             <td data-rotulo="Situação">{% if cliente.ativo %}<span class="etiqueta-verde">Ativo</span>{% else %}<span class="etiqueta-cinza">Inativo</span>{% endif %}</td>
           </tr>
         {% endfor %}
