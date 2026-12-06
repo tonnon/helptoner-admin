@@ -440,13 +440,9 @@ Cada regra recebe o teste **antes** do código. Os testes rodam no PostgreSQL, i
 
 - **Repositório:** privado no GitHub. O `.gitignore` exclui `.superpowers/` (esboços) e `.env.local` (segredos).
 - **A cada envio de código**, o GitHub Actions roda: ruff, testes (com PostgreSQL), pip-audit e `check --deploy`, dentro da cota gratuita de minutos do GitHub para repositório privado.
-- **Publicação em produção:** é uma ação manual, o botão "Publicar" no GitHub Actions, que executa nesta ordem:
-  1. testes;
-  2. **backup** do banco;
-  3. `migrate`;
-  4. publicação na Vercel pela linha de comando da Vercel.
+- **Publicação em produção:** automática pela Vercel (decisão 29). Cada `git push` na `main` gera uma publicação de produção, e o build roda o `migrate` no banco de produção antes de a versão nova entrar no ar. Se o build ou o `migrate` falhar, a versão anterior continua no ar. As outras branches viram prévias, sempre com o banco de prévia.
 
-  A publicação automática em produção fica desligada: só o botão publica. As prévias continuam automáticas, sempre com o banco de prévia.
+  Não há backup automático antes de publicar. O botão "Publicar" do GitHub Actions (testes, **backup**, `migrate` e publicação pela linha de comando da Vercel) continua no repositório como caminho alternativo, para quando o backup antes for importante; ele depende de o GitHub Actions estar funcionando.
 - **Backups:**
   - restauração para um momento das últimas 6 horas, recurso do próprio Neon (limite do plano gratuito);
   - cópia criptografada todas as noites (`pg_dump`), guardada como artefato do GitHub Actions por 30 dias, dentro da cota gratuita de armazenamento;
@@ -491,8 +487,8 @@ Valores em dinheiro usam `DecimalField`. Datas são gravadas com fuso horário (
 | Suporte a Django na Vercel é recente (abril de 2026) | O app não guarda nada no servidor e segue a configuração padrão do Django, então pode ir para outra hospedagem (Render, Railway ou Docker) sem reescrever |
 | Primeira tela lenta depois de um tempo sem uso | Função na região São Paulo, poucos pacotes e importações enxutas; medir após a publicação |
 | Estourar as cotas gratuitas (Vercel, Neon, GitHub) | Neon fixo em 0,25 CU, conexões curtas e `/saude/` sem banco; acompanhar o consumo no primeiro mês |
-| Manutenção por uma pessoa só | Testes automáticos, publicação com um botão, guia de operação e atualizações automáticas |
-| Perda de dados | Backups em duas camadas, teste mensal de restauração e backup antes de cada publicação |
+| Manutenção por uma pessoa só | Testes automáticos, publicação automática a cada push na `main`, guia de operação e atualizações automáticas |
+| Perda de dados | Backups em duas camadas e teste mensal de restauração (dependem do GitHub Actions); restauração das últimas 6 horas pelo Neon |
 | Celular do 2FA perdido | Códigos de recuperação; o Administrador pode zerar a verificação em duas etapas de outro usuário. Os dois administradores cobrem um ao outro |
 
 ## 13. Registro de decisões
@@ -514,7 +510,7 @@ Valores em dinheiro usam `DecimalField`. Datas são gravadas com fuso horário (
 | 13 | Início com números do mês; "Repetir pedido" na primeira versão | Parte 4 |
 | 14 | Relatórios completos na primeira versão, só para o Administrador | Parte 4 |
 | 15 | Lucro e margem com custo por entrada e custo médio automático (opção A) | Parte 4 |
-| 16 | Sentry gratuito; publicação manual com backup antes; endereço `*.vercel.app` no início. UptimeRobot **substituído pela 20** | Parte 5 (publicação manual confirmada por Lucas em 03/10/2026) |
+| 16 | Sentry gratuito; publicação manual com backup antes (**substituída pela 29**); endereço `*.vercel.app` no início. UptimeRobot **substituído pela 20** | Parte 5 (publicação manual confirmada por Lucas em 03/10/2026) |
 | 17 | Rascunho editável só por quem criou ou pelo Administrador | Parte 5 |
 | 18 | Números do Início: empresa para o Administrador; os próprios para o Vendedor | Nova nesta especificação; confirmada por Lucas (03/10/2026) |
 | 19 | "Repetir pedido" usa os preços atuais | Nova nesta especificação; confirmada por Lucas (03/10/2026) |
@@ -527,6 +523,7 @@ Valores em dinheiro usam `DecimalField`. Datas são gravadas com fuso horário (
 | 26 | Confiar neste computador por 30 dias (2FA continua obrigatório) | Pedido do Lucas, 10/10/2026 |
 | 27 | Cadastro de cliente sem nenhum campo obrigatório; telefone 1 e telefone 2 (WhatsApp); caixa "NF" para marcar cliente que exige nota fiscal, sem bloquear a confirmação do pedido | Pedido do Lucas, 19/10/2026 |
 | 28 | Testes do Marco (06/11/2026): no estoque inicial e na entrada, custo e observação opcionais (custo em branco entra pelo custo médio atual e não muda a média); no produto, só o código é obrigatório (preço em branco vale R$ 0,00); motivo do ajuste e do cancelamento continuam obrigatórios; no cliente, o nome vem antes do CPF/CNPJ; no novo pedido, a mensagem diz quando o produto buscado está sem estoque | Pedido do Lucas, 06/12/2026 |
+| 29 | Publicação automática pela Vercel a cada push na `main`, com o `migrate` no build; sem backup automático antes de publicar. O botão "Publicar" fica como alternativa. Substitui a publicação manual da decisão 16 | Pedido do Lucas, 06/12/2026 |
 
 ## 14. Pontos em aberto (revisão final)
 

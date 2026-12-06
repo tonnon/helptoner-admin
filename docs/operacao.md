@@ -126,7 +126,7 @@ read -rsp "DATABASE_URL (Neon main, conexão direta): " DATABASE_URL; echo; expo
 - O `read -rsp` pede o valor sem mostrar na tela e sem gravar no histórico do terminal. Cole e tecle Enter.
 - `DJANGO_SECRET_KEY` é a chave de produção (a mesma da Vercel e do GitHub).
 - `DATABASE_URL` aqui é a conexão **direta** do branch `main` do Neon, sem `-pooler` no endereço: a mesma do segredo `DATABASE_URL_DIRETA` do GitHub.
-- Quem migra a produção é o botão "Publicar". Não rode `migrate` neste terminal sem necessidade.
+- Quem migra a produção é o build da Vercel, a cada publicação. Não rode `migrate` neste terminal sem necessidade.
 - O `manage.py shell` pode avisar que alguns objetos não foram importados automaticamente. Pode ignorar.
 - No fim, `exit` fecha o terminal, e as variáveis somem junto.
 
@@ -164,14 +164,18 @@ O `sudo -n` só liga o PostgreSQL se o usuário tiver sudo sem senha; senão, li
 
 1. Trabalhe numa branch, não direto na `main`.
 2. `git push` da branch. O GitHub Actions roda o CI: ruff, CSS em dia, testes com PostgreSQL 18, testes no navegador, `pip-audit` e `check --deploy`. A Vercel cria uma **prévia** da branch, com o banco de prévia (o build da prévia roda o `migrate` nesse banco). As prévias pedem login na Vercel para abrir.
-3. Com o CI verde, junte a branch na `main` (por pull request, ou merge e `git push`).
-4. Rode o **Publicar**.
+3. Com a prévia funcionando, junte a branch na `main` (por pull request, ou merge e `git push`).
+4. O `git push` na `main` **publica**: a Vercel faz o build, roda o `migrate` no banco de produção e põe a versão nova no ar (decisão 29). Acompanhe na Vercel, em **Deployments**.
 
-Um `git push` na `main` **não publica** nada: o `vercel.json` desliga a publicação automática da `main`. Só o botão publica.
+Se o build ou o `migrate` falhar, a publicação fica com erro e a versão anterior continua no ar. O log do build mostra o motivo.
+
+Não há backup automático antes dessa publicação. O Neon permite voltar o banco a um momento das últimas 6 horas (seção 3). Para publicar com backup antes, use o botão "Publicar", abaixo.
 
 Para entrar no sistema de uma prévia, crie um usuário no banco de prévia: abra um terminal como o de produção, mas com a conexão direta do branch `previa` e a chave da prévia, e rode o `criar_primeiro_admin` (seção 4).
 
-### O botão "Publicar"
+### O botão "Publicar" (alternativa, com backup antes)
+
+Não é mais o caminho normal: a `main` já é publicada a cada `git push`. O botão serve para publicar de novo a `main` com um backup antes, e só funciona se o GitHub Actions estiver rodando na conta.
 
 GitHub → repositório → aba **Actions** → workflow **Publicar** → **Run workflow** → branch `main` → **Run workflow**.
 
@@ -191,7 +195,7 @@ Detalhes:
 
 ### Migrações: precisam funcionar com o código anterior
 
-O `migrate` roda **antes** de o código novo entrar no ar. Entre um passo e outro (e até a próxima publicação, se o passo da Vercel falhar), o código antigo roda com o banco novo. Por isso, toda migração precisa funcionar com o código que está no ar:
+O `migrate` roda no build, **antes** de o código novo entrar no ar. Entre um passo e outro (e até a próxima publicação, se o resto do build falhar), o código antigo roda com o banco novo. Por isso, toda migração precisa funcionar com o código que está no ar:
 
 - **Coluna nova obrigatória:** use `db_default=` (valor padrão no próprio banco) ou `null=True`. O `default=` do Django existe só no Python, e o código antigo, que não conhece a coluna, falharia ao gravar.
 - **Remover campo ou modelo:** em duas publicações. Primeiro, publique o código que não usa mais o campo; numa publicação seguinte, a migração que o remove.
@@ -485,7 +489,7 @@ Ligue a verificação em duas etapas em todas essas contas: quem entra numa dela
 | `DJANGO_SETTINGS_MODULE` | `config.settings.producao` | `config.settings.producao` | — (fixa no workflow) | Obrigatória: sem ela, o build da Vercel usa as configurações locais e falha |
 | `DJANGO_SECRET_KEY` | chave de produção | outra chave | segredo, igual ao de produção | Assinatura de sessões e formulários |
 | `DATABASE_URL` | Neon `main`, com pooler | Neon `previa`, com pooler | — | Conexão do sistema |
-| `DATABASE_URL_DIRETA` | — | Neon `previa`, sem pooler | segredo: Neon `main`, sem pooler | Migrações e backups |
+| `DATABASE_URL_DIRETA` | Neon `main`, sem pooler (recomendada: o build migra por ela; sem ela, usa a `DATABASE_URL`, do pooler) | Neon `previa`, sem pooler | segredo: Neon `main`, sem pooler | Migrações e backups |
 | `ADMIN_URL` | caminho secreto | caminho secreto | — | Endereço do painel |
 | `SENTRY_DSN` | DSN do Sentry | o mesmo DSN | — | Avisos de erro (a prévia aparece no Sentry como `preview`) |
 | `DJANGO_ALLOWED_HOSTS` | só com domínio próprio | — | — | Endereços extras aceitos |
