@@ -260,3 +260,36 @@ def test_reverter_produto_apagado_pelo_historico_do_painel_recria_o_produto(db):
     p = Produto.objects.get(pk=pk)
     assert (p.codigo, p.descricao, p.preco) == ("CE285A", "Toner antigo", Decimal("150.00"))
     assert (p.estoque, p.custo_medio) == (0, 0)
+
+
+# Decisão 28: no produto, só o código é obrigatório.
+
+
+def test_produto_so_com_o_codigo(client_admin):
+    r = client_admin.post(
+        "/produtos/novo/", {"codigo": "ctm4070/tf", "descricao": "", "marca": "", "preco": ""}
+    )
+    assert r.status_code == 302
+    p = Produto.objects.get()
+    assert (p.codigo, p.descricao, p.marca, p.preco) == ("CTM4070/TF", "", "", Decimal("0"))
+    assert str(p) == "CTM4070/TF"
+
+
+def test_produto_sem_codigo_continua_recusado(client_admin):
+    r = client_admin.post("/produtos/novo/", {**DADOS, "codigo": " "})
+    assert r.status_code == 200 and 'id="id_codigo_error"' in r.content.decode()
+    assert not Produto.objects.exists()
+
+
+def test_editar_produto_com_preco_zero_mostra_zero_no_campo(client_admin):
+    p = criar_produto(preco="0")
+    html = client_admin.get(f"/produtos/{p.pk}/").content.decode()
+    assert 'name="preco" value="0,00"' in html
+
+
+def test_filtro_de_marca_nao_lista_marca_em_branco(client_vendedor):
+    criar_produto("A1", marca="HP")
+    criar_produto("B1", marca="")
+    html = client_vendedor.get("/produtos/").content.decode()
+    assert '<option value="HP"' in html and '<option value=""></option>' not in html
+    assert html.count("<option") == 2  # "todas" e HP

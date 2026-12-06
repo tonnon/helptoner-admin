@@ -50,8 +50,7 @@ def test_entrada_recalcula_o_custo_medio(administrador):
 @pytest.mark.parametrize(
     "campos,mensagem",
     [
-        ({"observacao": ""}, "Informe a observação (ex.: nº da nota)."),
-        ({"custo_unitario": Decimal("0")}, "Informe o custo unitário (maior que zero)."),
+        ({"custo_unitario": Decimal("-0.01")}, "O custo unitário não pode ser negativo."),
         ({"quantidade": 0}, "Informe uma quantidade inteira maior que zero."),
     ],
 )
@@ -123,3 +122,62 @@ def test_movimento_nao_gera_historico_do_produto(administrador):
     p = com_estoque(criar_produto(), 10, "60.00")
     registrar_ajuste(produto_id=p.pk, delta=-1, motivo="avaria", usuario=administrador)
     assert p.history.count() == 1
+
+
+# Decisão 28: custo e observação são opcionais no estoque inicial e na entrada.
+
+
+def test_entrada_sem_custo_nem_observacao_mantem_o_custo_medio(administrador):
+    p = com_estoque(criar_produto(), 10, "60.00")
+    m = registrar_entrada(
+        produto_id=p.pk, quantidade=10, custo_unitario=None, observacao="", usuario=administrador
+    )
+    p.refresh_from_db()
+    assert (p.estoque, p.custo_medio) == (20, Decimal("60.0000"))
+    # O movimento grava o custo médio do momento, como o ajuste positivo.
+    assert (m.custo_unitario, m.custo_medio_apos, m.motivo) == (
+        Decimal("60.0000"),
+        Decimal("60.0000"),
+        "",
+    )
+
+
+def test_entrada_com_custo_zero_digitado_entra_na_media(administrador):
+    p = com_estoque(criar_produto(), 10, "60.00")
+    m = registrar_entrada(
+        produto_id=p.pk,
+        quantidade=10,
+        custo_unitario=Decimal("0"),
+        observacao="bonificação",
+        usuario=administrador,
+    )
+    p.refresh_from_db()
+    assert (p.estoque, p.custo_medio, m.custo_unitario) == (20, Decimal("30.0000"), Decimal("0"))
+
+
+def test_estoque_inicial_sem_custo_entra_com_custo_zero(administrador):
+    p = criar_produto()
+    m = registrar_estoque_inicial(
+        produto_id=p.pk, quantidade=5, custo_unitario=None, usuario=administrador
+    )
+    p.refresh_from_db()
+    assert (p.estoque, p.custo_medio, m.custo_unitario) == (5, Decimal("0"), Decimal("0"))
+
+
+def test_estoque_inicial_recusa_custo_negativo(administrador):
+    p = criar_produto()
+    with pytest.raises(RegraDeNegocio, match="O custo unitário não pode ser negativo."):
+        registrar_estoque_inicial(
+            produto_id=p.pk, quantidade=5, custo_unitario=Decimal("-1"), usuario=administrador
+        )
+    assert not p.movimentos.exists()
+
+
+def test_primeira_entrada_sem_custo_em_produto_novo(administrador):
+    # O caso do Marco: produto recém-cadastrado, entrada só com a quantidade.
+    p = criar_produto()
+    registrar_entrada(
+        produto_id=p.pk, quantidade=1, custo_unitario=None, observacao="", usuario=administrador
+    )
+    p.refresh_from_db()
+    assert (p.estoque, p.custo_medio) == (1, Decimal("0"))

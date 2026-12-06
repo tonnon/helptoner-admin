@@ -266,3 +266,16 @@ def test_documento_em_branco_vira_none_no_modelo(db):
     c = Cliente(tipo="PJ", nome="Sem documento", documento="")
     c.full_clean()
     assert c.documento is None
+
+
+def test_nome_vem_antes_do_documento_e_recebe_o_cursor(client_vendedor):
+    # Decisão 28: o Marco digitou o nome no primeiro campo (CPF/CNPJ) e a máscara mudou o texto.
+    html = client_vendedor.get("/clientes/novo/").content.decode()
+    assert html.index('name="nome"') < html.index('name="documento"')
+    assert html.count("autofocus") == 1
+    assert "autofocus" in html.split('name="nome"')[1].split(">")[0]
+
+
+def test_editar_cliente_nao_rouba_o_cursor(client_vendedor):
+    c = criar_cliente()
+    assert "autofocus" not in client_vendedor.get(f"/clientes/{c.pk}/").content.decode()

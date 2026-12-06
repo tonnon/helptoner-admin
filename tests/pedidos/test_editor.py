@@ -548,3 +548,41 @@ def test_detalhe_e_lista_ganham_os_botoes(client_vendedor, vendedor, administrad
     html = client_vendedor.get(f"/pedidos/{ped.pk}/").content.decode()
     assert "Repetir pedido" in html and f'action="/pedidos/{ped.pk}/repetir/"' in html
     assert "Continuar editando" not in html
+
+
+# Decisão 28: a mensagem diz quando o produto buscado está sem estoque.
+
+
+def test_adicionar_produto_sem_estoque_pela_busca_explica(client_vendedor, rascunho):
+    criar_produto("CTM4070/TF", descricao="Cartucho de toner Samsung M4070", preco="0")
+    html = htmx_post(
+        client_vendedor,
+        f"/pedidos/{rascunho.pk}/itens/",
+        {"q": "Cartucho de toner Samsung M4070", "produto_id": "", "quantidade": "1"},
+    ).content.decode()
+    assert "CTM4070/TF está sem estoque. Registre uma entrada no Estoque antes de vender." in html
+    assert "Escolha um produto na lista de sugestões." not in html
+    assert 'value="Cartucho de toner Samsung M4070"' in html and not rascunho.itens.exists()
+
+
+def test_adicionar_produto_todo_no_pedido_pela_busca_explica(client_vendedor, vendedor):
+    prod = com_estoque(criar_produto(), 2)
+    ped = montar_rascunho(vendedor, itens=[(prod, 2)])
+    html = htmx_post(
+        client_vendedor,
+        f"/pedidos/{ped.pk}/itens/",
+        {"q": "CE285A", "produto_id": "", "quantidade": "1"},
+    ).content.decode()
+    assert "Todo o estoque de CE285A já está neste pedido." in html
+
+
+def test_busca_com_estoque_ou_com_varios_produtos_pede_para_escolher(client_vendedor, rascunho):
+    com_estoque(criar_produto("CE285A"), 5)
+    criar_produto("CE278A", descricao="Toner HP 78A Preto")
+    for busca in ("CE285A", "Toner HP", "nada disso"):
+        html = htmx_post(
+            client_vendedor,
+            f"/pedidos/{rascunho.pk}/itens/",
+            {"q": busca, "produto_id": "", "quantidade": "1"},
+        ).content.decode()
+        assert "Escolha um produto na lista de sugestões." in html, busca

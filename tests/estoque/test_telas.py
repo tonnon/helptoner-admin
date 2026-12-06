@@ -76,9 +76,7 @@ def test_codigo_desconhecido(client_admin):
     assert "Produto não encontrado." in r.content.decode()
 
 
-@pytest.mark.parametrize(
-    "custo", ["NaN", "Infinity", "abc", "-5", "0", "1,23456", "12345678901,00"]
-)
+@pytest.mark.parametrize("custo", ["NaN", "Infinity", "abc", "-5", "1,23456", "12345678901,00"])
 def test_custo_invalido_vira_erro_de_campo(client_admin, custo):
     p = criar_produto()
     r = client_admin.post(
@@ -161,3 +159,59 @@ def test_data_fora_de_2000_a_2100_vale_como_invalida(client_vendedor, q, cabecal
     assert r.status_code == 200
     if cabecalhos:
         assert "CE285A" in r.content.decode()
+
+
+# Decisão 28: custo e observação são opcionais no estoque inicial e na entrada.
+
+
+def test_entrada_pela_tela_so_com_codigo_e_quantidade(client_admin):
+    p = com_estoque(criar_produto(), 10, "60.00")
+    r = client_admin.post(
+        "/estoque/entrada/",
+        {"codigo": "CE285A", "quantidade": "5", "custo_unitario": "", "observacao": ""},
+    )
+    assert r["Location"] == "/estoque/"
+    p.refresh_from_db()
+    assert (p.estoque, p.custo_medio) == (15, 60)  # a média não muda
+    html = client_admin.get("/estoque/", headers={"HX-Request": "true"}).content.decode()
+    assert "Entrada</span>" in html and "Entrada ·" not in html  # sem observação, sem o ponto
+
+
+@pytest.mark.parametrize("custo,medio", [("", "0"), ("0", "0"), ("0,00", "0"), ("12,50", "12.5")])
+def test_estoque_inicial_pela_tela_com_custo_em_branco_ou_zero(client_admin, custo, medio):
+    p = criar_produto()
+    r = client_admin.post(
+        "/estoque/inicial/", {"codigo": "CE285A", "quantidade": "3", "custo_unitario": custo}
+    )
+    assert r["Location"] == "/estoque/"
+    p.refresh_from_db()
+    assert (p.estoque, str(p.custo_medio.normalize())) == (3, medio)
+
+
+@pytest.mark.parametrize("rota", ["/estoque/entrada/", "/estoque/inicial/"])
+def test_formulario_explica_o_custo_em_branco(client_admin, rota):
+    html = client_admin.get(rota).content.decode()
+    assert "Em branco, vale o custo médio atual do produto." in html
+    # Nada de "required" do navegador: só o código e a quantidade são exigidos, pelo servidor.
+    campo = html.split('name="custo_unitario"')[1].split(">")[0]
+    assert "required" not in campo
+
+
+def test_entrada_ainda_exige_codigo_e_quantidade(client_admin):
+    criar_produto()
+    r = client_admin.post(
+        "/estoque/entrada/",
+        {"codigo": "", "quantidade": "", "custo_unitario": "", "observacao": ""},
+    )
+    html = r.content.decode()
+    assert 'id="id_codigo_error"' in html and 'id="id_quantidade_error"' in html
+    assert 'id="id_custo_unitario_error"' not in html and 'id="id_observacao_error"' not in html
+
+
+def test_ajuste_continua_exigindo_o_motivo(client_admin):
+    p = com_estoque(criar_produto(), 5, "60.00")
+    r = client_admin.post(
+        "/estoque/ajuste/",
+        {"codigo": "CE285A", "sentido": "menos", "quantidade": "1", "motivo": ""},
+    )
+    assert "Informe o motivo do ajuste." in r.content.decode() and p.movimentos.count() == 1

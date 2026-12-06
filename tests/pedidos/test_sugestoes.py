@@ -137,3 +137,11 @@ def test_busca_vazia_nao_devolve_nada(client_vendedor, rascunho):
 
 def test_sugestoes_de_pedido_inexistente(client_vendedor):
     assert client_vendedor.get("/pedidos/999999/sugestoes/clientes/?q=a").status_code == 404
+
+
+def test_sugestao_de_produto_sem_descricao_mostra_o_codigo(client_vendedor, rascunho):
+    # Decisão 28: a descrição é opcional. Sem ela, o código vira o texto principal.
+    com_estoque(criar_produto("X-1", descricao=""), 3)
+    html = _produtos(client_vendedor, rascunho, "X-1")
+    assert 'data-texto="X-1"' in html and "<b></b>" not in html
+    assert "<b><mark>X-1</mark></b>" in html and "<small>" not in html
