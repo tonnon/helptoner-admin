@@ -19,7 +19,7 @@ _ENTRAM_NA_MEDIA = {Tipo.INICIAL, Tipo.ENTRADA, Tipo.DEVOLUCAO}
 _ENTRAM_NO_ESTOQUE = _ENTRAM_NA_MEDIA | {Tipo.AJUSTE_MAIS}
 
 _MSG_QUANTIDADE = "Informe uma quantidade inteira maior que zero."
-_MSG_CUSTO = "Informe o custo unitário (maior que zero)."
+_MSG_CUSTO = "O custo unitário não pode ser negativo."
 
 
 def novo_custo_medio(
@@ -38,8 +38,20 @@ def _validar_quantidade(quantidade) -> None:
 
 
 def _validar_custo(custo_unitario) -> None:
-    if not isinstance(custo_unitario, Decimal) or not custo_unitario > 0:
+    """Em branco (None) vale o custo médio atual do produto; digitado, não pode ser negativo."""
+    if custo_unitario is None:
+        return
+    if not isinstance(custo_unitario, Decimal) or not custo_unitario >= 0:
         raise RegraDeNegocio(_MSG_CUSTO)
+
+
+def _custo_da_entrada(produto: Produto, custo_unitario: Decimal | None) -> Decimal:
+    """O custo que entra na média (decisão 28).
+
+    Sem custo informado, o movimento entra pelo custo médio atual do produto já travado (zero, se
+    ele ainda não tem custo): a média não muda, e o lucro dos relatórios não é distorcido.
+    """
+    return produto.custo_medio if custo_unitario is None else custo_unitario
 
 
 def _travar(produto_id: int) -> Produto:
@@ -90,7 +102,7 @@ def _aplicar_movimento(
 
 
 def registrar_estoque_inicial(
-    *, produto_id: int, quantidade: int, custo_unitario: Decimal, usuario
+    *, produto_id: int, quantidade: int, custo_unitario: Decimal | None = None, usuario
 ) -> MovimentoEstoque:
     exigir_administrador(usuario)
     _validar_quantidade(quantidade)
@@ -103,18 +115,22 @@ def registrar_estoque_inicial(
             produto,
             tipo=Tipo.INICIAL,
             quantidade=quantidade,
-            custo_unitario=custo_unitario,
+            custo_unitario=_custo_da_entrada(produto, custo_unitario),
             usuario=usuario,
         )
 
 
 def registrar_entrada(
-    *, produto_id: int, quantidade: int, custo_unitario: Decimal, observacao: str, usuario
+    *,
+    produto_id: int,
+    quantidade: int,
+    custo_unitario: Decimal | None = None,
+    observacao: str = "",
+    usuario,
 ) -> MovimentoEstoque:
+    """Entrada de estoque. O custo e a observação são opcionais (decisão 28)."""
     exigir_administrador(usuario)
     observacao = (observacao or "").strip()
-    if not observacao:
-        raise RegraDeNegocio("Informe a observação (ex.: nº da nota).")
     _validar_custo(custo_unitario)
     _validar_quantidade(quantidade)
     with transaction.atomic():
@@ -123,7 +139,7 @@ def registrar_entrada(
             produto,
             tipo=Tipo.ENTRADA,
             quantidade=quantidade,
-            custo_unitario=custo_unitario,
+            custo_unitario=_custo_da_entrada(produto, custo_unitario),
             usuario=usuario,
             motivo=observacao,
         )

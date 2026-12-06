@@ -41,15 +41,28 @@ class _ProdutoPorCodigoForm(forms.Form):
 
 
 class _ComCusto(forms.Form):
-    custo_unitario = forms.CharField(label="Custo unitário", max_length=20)
+    # Opcional (decisão 28): em branco vira None, e o serviço usa o custo médio atual do produto.
+    custo_unitario = forms.CharField(
+        label="Custo unitário",
+        max_length=20,
+        required=False,
+        help_text="Em branco, vale o custo médio atual do produto.",
+    )
 
-    def clean_custo_unitario(self):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["custo_unitario"].widget.attrs["inputmode"] = "decimal"
+
+    def clean_custo_unitario(self) -> Decimal | None:
+        texto = self.cleaned_data["custo_unitario"].strip()
+        if not texto:
+            return None
         try:
-            custo = ler_decimal_br(self.cleaned_data["custo_unitario"])
+            custo = ler_decimal_br(texto)
         except ValueError:
             raise ValidationError(_MSG_CUSTO) from None
-        if custo <= 0:
-            raise ValidationError("Informe o custo unitário (maior que zero).")
+        if custo < 0:
+            raise ValidationError("O custo unitário não pode ser negativo.")
         if custo != custo.quantize(Decimal("0.0001")) or custo >= 10**10:
             raise ValidationError(_MSG_CUSTO)
         return custo
@@ -61,14 +74,11 @@ class EstoqueInicialForm(_ProdutoPorCodigoForm, _ComCusto):
 
 class EntradaForm(_ProdutoPorCodigoForm, _ComCusto):
     field_order = ["codigo", "quantidade", "custo_unitario", "observacao"]
-    observacao = forms.CharField(label="Observação", max_length=200)
+    observacao = forms.CharField(label="Observação", max_length=200, required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["observacao"].widget.attrs["placeholder"] = "Ex.: NF 8812"
-        self.fields["observacao"].error_messages["required"] = (
-            "Informe a observação (ex.: nº da nota)."
-        )
 
 
 class AjusteForm(_ProdutoPorCodigoForm):
