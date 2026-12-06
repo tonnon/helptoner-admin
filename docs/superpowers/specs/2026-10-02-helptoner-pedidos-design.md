@@ -93,6 +93,7 @@ Também faltam operações básicas: não dá para editar cadastros, repor estoq
 - **Quantidade:** sempre inteira e maior que zero.
 - **Mesmo produto adicionado de novo:** soma na mesma linha. Existe uma restrição de unicidade para o par (pedido, produto).
 - **Estoque no rascunho:** a conferência considera o total do produto no pedido. Ela aparece como aviso no rascunho e é obrigatória na confirmação.
+- **Produto sem estoque na busca:** não pode ser escolhido. Se a pessoa clicar em Adicionar com a busca apontando para um único produto que não tem estoque disponível, a mensagem diz isso (decisão 28), em vez de só pedir para escolher na lista.
 - **Preço:** vem do cadastro do produto e não pode ser alterado no pedido.
 - **Preço alterado durante o rascunho:** na confirmação, se o preço de algum produto mudou desde que o item entrou no rascunho, o pedido não é confirmado. O sistema atualiza o item para o preço atual, recalcula os totais, mostra o que mudou e pede para confirmar de novo. Assim, nenhum pedido é confirmado com preço desatualizado nem com um total que o usuário não viu.
 - **Dados copiados para o item:** código, descrição e preço unitário são copiados ao adicionar. O custo unitário é copiado na confirmação. Depois da confirmação, mudanças no produto não alteram o pedido.
@@ -112,20 +113,23 @@ Também faltam operações básicas: não dá para editar cadastros, repor estoq
 
 | Tipo | Origem | Quem faz | Exige |
 |---|---|---|---|
-| Inicial | Implantação do produto | Administrador | Quantidade e custo unitário |
-| Entrada | Compra ou reposição | Administrador | Quantidade, custo unitário e observação (ex.: nº da nota) |
+| Inicial | Implantação do produto | Administrador | Quantidade (custo unitário opcional) |
+| Entrada | Compra ou reposição | Administrador | Quantidade (custo unitário e observação opcionais) |
 | Saída por pedido | Confirmação | Sistema | — |
 | Devolução por cancelamento | Cancelamento | Sistema | — |
 | Ajuste (+ ou −) | Perda, avaria, contagem | Administrador | Quantidade e motivo |
 
 - Cada movimento guarda o estoque e o custo médio resultantes, para poder auditar.
 - O **estoque inicial** é lançado uma vez só por produto, quando ele ainda não tem nenhum movimento.
-- O **ajuste positivo** só é aceito se o produto já recebeu um estoque inicial ou uma entrada. Sem isso, a quantidade entraria com custo zero e inflaria o lucro.
+- O **ajuste positivo** só é aceito se o produto já recebeu um estoque inicial ou uma entrada.
+- **Custo em branco** (decisão 28): no estoque inicial e na entrada, o custo unitário pode ficar em branco. O movimento entra pelo custo médio atual do produto (zero, se ele ainda não tem custo), e o custo médio não muda. Um custo digitado, inclusive 0,00, entra na média normalmente. O custo não pode ser negativo.
+- O **motivo do ajuste** e o **motivo do cancelamento** do pedido continuam obrigatórios: são o único registro de por que algo já gravado foi desfeito ou corrigido.
 
 ### 3.5 Custo médio
 
-- **Entrada, ou estoque inicial:**
+- **Entrada, ou estoque inicial, com custo informado:**
   `novo_custo = (estoque_atual × custo_atual + qtd × custo_entrada) ÷ (estoque_atual + qtd)`
+- **Entrada, ou estoque inicial, com o custo em branco:** o custo médio não muda. O movimento grava o custo médio daquele momento.
 - **Saída por pedido:** o custo médio não muda, e o item grava o custo médio daquele momento.
 - **Devolução por cancelamento:** volta ao estoque pelo custo gravado no item, que entra na média como uma entrada.
 - **Ajuste:** não muda o custo médio. O ajuste positivo entra pelo custo médio atual.
@@ -151,7 +155,7 @@ Também faltam operações básicas: não dá para editar cadastros, repor estoq
 ### 3.8 Produtos
 
 - **Código:** digitado pelo usuário e guardado em maiúsculas, sem espaços nas pontas. É único (ex.: `CE285A`).
-- **Demais campos:** descrição, marca e preço de venda.
+- **Só o código é obrigatório** (decisão 28). Descrição e marca podem ficar em branco, e o preço em branco vale R$ 0,00 (ex.: cartucho de cliente de locação, que não é cobrado). Sem descrição, as telas mostram só o código.
 - **Somente leitura:**
   - o **estoque**, que só muda por movimentos;
   - o **custo médio**, que só o Administrador vê.
@@ -348,9 +352,9 @@ Se a Vercel pausar o projeto ou mudar as regras, o sistema vai para o Render gra
 | Lista de pedidos | Todos | Busca por número ou cliente; filtros de status e período; quem emitiu; paginação |
 | Novo pedido / rascunho | Todos | Como em `identidade-visual-v3.html`: cliente, produtos, quantidade, − / +, desconto em R$ ou %, observações, resumo fixo |
 | Detalhe do pedido | Todos (cancelar: Administrador) | Dados, itens, totais, histórico, PDF, Repetir pedido, Cancelar com motivo |
-| Clientes (lista e formulário) | Todos | Busca, Pessoa ou Empresa, CPF/CNPJ com máscara e validação, endereço, inativar |
+| Clientes (lista e formulário) | Todos | Busca, nome (primeiro campo, com o cursor), Pessoa ou Empresa, CPF/CNPJ com máscara e validação, endereço, inativar |
 | Produtos (lista e formulário) | Consulta: todos; edição: Administrador | Código, descrição, marca, preço, estoque (selo de cor), custo médio (só Administrador) |
-| Estoque | Consulta: todos; movimentos: Administrador | Histórico com filtros; Entrada (com custo), Estoque inicial, Ajuste (com motivo) |
+| Estoque | Consulta: todos; movimentos: Administrador | Histórico com filtros; Entrada e Estoque inicial (custo opcional), Ajuste (com motivo) |
 | Relatórios | Administrador | Ver seção 7 |
 | Funcionários | Administrador | Lista, novo, perfil, 2FA ativo ou pendente, redefinir senha, zerar 2FA, desativar |
 | Histórico de alterações | Administrador | Quem mudou o quê e quando; logins com e sem sucesso |
@@ -522,6 +526,7 @@ Valores em dinheiro usam `DecimalField`. Datas são gravadas com fuso horário (
 | 25 | Estoque inicial uma vez só por produto; ajuste positivo só depois de um estoque inicial ou de uma entrada | Revisão de 03/10/2026, aprovada por Lucas |
 | 26 | Confiar neste computador por 30 dias (2FA continua obrigatório) | Pedido do Lucas, 10/10/2026 |
 | 27 | Cadastro de cliente sem nenhum campo obrigatório; telefone 1 e telefone 2 (WhatsApp); caixa "NF" para marcar cliente que exige nota fiscal, sem bloquear a confirmação do pedido | Pedido do Lucas, 19/10/2026 |
+| 28 | Testes do Marco (06/11/2026): no estoque inicial e na entrada, custo e observação opcionais (custo em branco entra pelo custo médio atual e não muda a média); no produto, só o código é obrigatório (preço em branco vale R$ 0,00); motivo do ajuste e do cancelamento continuam obrigatórios; no cliente, o nome vem antes do CPF/CNPJ; no novo pedido, a mensagem diz quando o produto buscado está sem estoque | Pedido do Lucas, 06/12/2026 |
 
 ## 14. Pontos em aberto (revisão final)
 
