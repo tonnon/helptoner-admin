@@ -17,9 +17,17 @@ AMBIENTES_QUE_MIGRAM = ("preview", "production")
 def main(env: Mapping[str, str], rodar=subprocess.run) -> None:
     if env.get("VERCEL_ENV") not in AMBIENTES_QUE_MIGRAM:
         return
-    ambiente = dict(env)
     # O migrate usa a conexão direta (sem pooler), se houver.
-    ambiente["DATABASE_URL"] = env.get("DATABASE_URL_DIRETA") or env["DATABASE_URL"]
+    conexao = env.get("DATABASE_URL_DIRETA") or env.get("DATABASE_URL")
+    if not conexao:
+        raise SystemExit(
+            f"Falta a variável DATABASE_URL no ambiente {env['VERCEL_ENV'].capitalize()} da "
+            "Vercel (Settings → Environment Variables). Sem ela, o build não migra o banco."
+        )
+    ambiente = dict(env)
+    ambiente["DATABASE_URL"] = conexao
+    # O manage.py cai nas configurações locais, que não rodam na Vercel.
+    ambiente.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.producao")
     rodar(
         [sys.executable, "manage.py", "migrate", "--noinput"],
         env=ambiente,
