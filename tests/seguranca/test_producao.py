@@ -159,23 +159,37 @@ def test_sentry_nao_leva_dados_pessoais():
     assert limpar_evento(evento, {}) == {"request": {"url": "https://h/pedidos/", "method": "GET"}}
 
 
-def test_build_so_migra_na_previa():
+@pytest.mark.parametrize("ambiente", ["preview", "production"])
+def test_build_migra_na_previa_e_na_producao(ambiente):
+    # Decisão 29: a Vercel publica a cada push na main, e o build migra o banco do ambiente.
     rodar = Mock()
-    main({"VERCEL_ENV": "production", "DATABASE_URL": "a"}, rodar)
-    rodar.assert_not_called()
-    main(
-        {"VERCEL_ENV": "preview", "DATABASE_URL": "pooler", "DATABASE_URL_DIRETA": "direta"}, rodar
-    )
+    main({"VERCEL_ENV": ambiente, "DATABASE_URL": "pooler", "DATABASE_URL_DIRETA": "direta"}, rodar)
     args, kwargs = rodar.call_args
     assert args[0][-2:] == ["migrate", "--noinput"]
     assert kwargs["env"]["DATABASE_URL"] == "direta"
     assert kwargs["check"]
 
 
+@pytest.mark.parametrize("env", [{}, {"VERCEL_ENV": "development", "DATABASE_URL": "a"}])
+def test_build_fora_da_previa_e_da_producao_nao_migra(env):
+    rodar = Mock()
+    main(env, rodar)
+    rodar.assert_not_called()
+
+
+def test_vercel_publica_a_main_a_cada_push():
+    # Decisão 29: nada no vercel.json desliga a publicação automática da main.
+    configuracao = json.loads((BASE_DIR / "vercel.json").read_text(encoding="utf-8"))
+    desligadas = configuracao.get("git", {}).get("deploymentEnabled", {})
+    assert desligadas is not False and desligadas.get("main", True) is not False
+
+
 def test_build_na_previa_sem_url_direta_usa_a_do_pooler():
     rodar = Mock()
     main({"VERCEL_ENV": "preview", "DATABASE_URL": "pooler"}, rodar)
     assert rodar.call_args.kwargs["env"]["DATABASE_URL"] == "pooler"
+    main({"VERCEL_ENV": "production", "DATABASE_URL": "pooler-producao"}, rodar)
+    assert rodar.call_args.kwargs["env"]["DATABASE_URL"] == "pooler-producao"
 
 
 def test_caminho_com_quebra_de_linha_sai_escapado_nos_logs(rf, caplog):
