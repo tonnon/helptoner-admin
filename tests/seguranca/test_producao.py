@@ -192,6 +192,28 @@ def test_build_na_previa_sem_url_direta_usa_a_do_pooler():
     assert rodar.call_args.kwargs["env"]["DATABASE_URL"] == "pooler-producao"
 
 
+@pytest.mark.parametrize(
+    ("ambiente", "nome"), [("preview", "Preview"), ("production", "Production")]
+)
+def test_build_sem_conexao_do_banco_diz_qual_variavel_falta(ambiente, nome):
+    # Prévia de 06/12/2026: o build parou num KeyError, sem dizer o que faltava nem onde.
+    rodar = Mock()
+    with pytest.raises(SystemExit) as erro:
+        main({"VERCEL_ENV": ambiente}, rodar)
+    assert "DATABASE_URL" in str(erro.value)
+    assert nome in str(erro.value)
+    rodar.assert_not_called()
+
+
+def test_build_migra_com_as_configuracoes_de_producao():
+    # O manage.py cai nas configurações locais, que não rodam na Vercel.
+    rodar = Mock()
+    main({"VERCEL_ENV": "production", "DATABASE_URL": "pooler"}, rodar)
+    assert rodar.call_args.kwargs["env"]["DJANGO_SETTINGS_MODULE"] == "config.settings.producao"
+    main({"VERCEL_ENV": "preview", "DATABASE_URL": "a", "DJANGO_SETTINGS_MODULE": "outro"}, rodar)
+    assert rodar.call_args.kwargs["env"]["DJANGO_SETTINGS_MODULE"] == "outro"
+
+
 def test_caminho_com_quebra_de_linha_sai_escapado_nos_logs(rf, caplog):
     from apps.core.middleware import RecusarNuloMiddleware
     from apps.core.views import erro_403
