@@ -309,6 +309,8 @@ def adicionar_item(request, pedido):
     if not form.is_valid():
         campo = "produto" if "produto_id" in form.errors else "quantidade"
         erro = form.errors["produto_id" if campo == "produto" else "quantidade"][0]
+        if campo == "produto":
+            erro = _motivo_sem_escolha(pedido, request.POST.get("q", "")) or erro
         return _item_com_erro(request, pedido, form, erro, campo)
     dados = form.cleaned_data
     try:
@@ -326,6 +328,29 @@ def adicionar_item(request, pedido):
     return _atualizacao(
         request, pedido, parte_item=True, destaque_id=item.pk, novo_item=NovoItem(foco="produto")
     )
+
+
+def _motivo_sem_escolha(pedido: Pedido, busca: str) -> str | None:
+    """Por que nada foi escolhido na lista, quando a busca aponta para um produto só (decisão 28).
+
+    Produto sem estoque disponível fica desligado nas sugestões. Quem digita o nome inteiro e
+    clica em Adicionar precisa saber que falta estoque, não só que deve "escolher na lista".
+    """
+    busca = normalizar_busca(busca)
+    if not busca:
+        return None
+    achados = list(buscar_produtos(busca, limite=2))
+    if len(achados) != 1:
+        return None
+    produto = achados[0]
+    if not produto.estoque:
+        return (
+            f"{produto.codigo} está sem estoque. Registre uma entrada no Estoque antes de vender."
+        )
+    no_pedido = pedido.itens.filter(produto=produto).values_list("quantidade", flat=True).first()
+    if no_pedido and no_pedido >= produto.estoque:
+        return f"Todo o estoque de {produto.codigo} já está neste pedido."
+    return None
 
 
 def _item_com_erro(request, pedido: Pedido, form: ItemForm, mensagem: str, campo: str):
