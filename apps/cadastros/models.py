@@ -121,8 +121,10 @@ class Produto(models.Model):
         unique=True,
         error_messages={"unique": "Já existe um produto com este código."},
     )
-    descricao = models.CharField("Descrição", max_length=200)
-    marca = models.CharField("Marca", max_length=60)
+    # Decisão 28 (06/12/2026): no produto, só o código é obrigatório. Sem descrição, as telas
+    # mostram só o código; o preço em branco vale R$ 0,00 (ProdutoForm).
+    descricao = models.CharField("Descrição", max_length=200, blank=True)
+    marca = models.CharField("Marca", max_length=60, blank=True)
     preco = models.DecimalField("Preço", max_digits=12, decimal_places=2)
     # Só os movimentos de estoque (Tarefa 12) mudam estes dois campos.
     custo_medio = models.DecimalField(
@@ -149,7 +151,7 @@ class Produto(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.codigo} - {self.descricao}"
+        return f"{self.codigo} - {self.descricao}" if self.descricao else self.codigo
 
     def save(self, *args, **kwargs):
         self.codigo = (self.codigo or "").strip().upper()

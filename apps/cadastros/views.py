@@ -125,7 +125,9 @@ def produtos(request):
 
 
 def _marcas() -> list[str]:
-    return list(Produto.objects.order_by("marca").values_list("marca", flat=True).distinct())
+    # Sem a marca em branco (a marca é opcional): ela viraria uma opção vazia no filtro.
+    marcas = Produto.objects.exclude(marca="").order_by("marca")
+    return list(marcas.values_list("marca", flat=True).distinct())
 
 
 def _salvar_produto(form) -> bool:

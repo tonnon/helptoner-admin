@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from django.core.exceptions import ValidationError
 
@@ -54,6 +56,9 @@ class ClienteForm(forms.ModelForm):
         ):
             self.fields[nome].widget.attrs["data-mascara"] = mascara
         self.fields["nome"].widget.attrs["autocomplete"] = "off"
+        # No cliente novo, o cursor começa no nome (decisão 28). Na edição, não rouba o foco.
+        if not self.instance.pk:
+            self.fields["nome"].widget.attrs["autofocus"] = True
 
     def clean_documento(self):
         return normalizar_documento(self.cleaned_data["documento"])
@@ -80,8 +85,9 @@ class ClienteForm(forms.ModelForm):
 
 
 class ProdutoForm(forms.ModelForm):
-    # Texto livre: o preço é lido à brasileira ("1.234,56").
-    preco = forms.CharField(label="Preço (R$)", max_length=20)
+    # Texto livre: o preço é lido à brasileira ("1.234,56"). Em branco vale R$ 0,00 (decisão 28:
+    # produto de locação, que não é cobrado).
+    preco = forms.CharField(label="Preço (R$)", max_length=20, required=False)
 
     class Meta:
         model = Produto
@@ -98,8 +104,11 @@ class ProdutoForm(forms.ModelForm):
         return self.cleaned_data["codigo"].strip().upper()
 
     def clean_preco(self):
+        texto = self.cleaned_data["preco"].strip()
+        if not texto:
+            return Decimal("0.00")
         try:
-            preco = ler_decimal_br(self.cleaned_data["preco"])
+            preco = ler_decimal_br(texto)
         except ValueError:
             raise ValidationError("Preço inválido: use o formato 189,90.") from None
         if preco < 0:

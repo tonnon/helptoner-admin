@@ -165,8 +165,8 @@ hx-swap-oob quando saem nessa resposta. As buscas com sugestões usam static/js/
       {% for item, aviso in linhas %}
         <tr id="item-{{ item.pk }}"{% if item.pk == destaque_id %} class="nova{% if aviso %} com-aviso{% endif %}"{% elif aviso %} class="com-aviso"{% endif %}>
           <td>
-            <span class="desc">{{ item.descricao }}</span>
-            <span class="cod">{{ item.codigo }}</span>
+            {% if item.descricao %}<span class="desc">{{ item.descricao }}</span>
+            <span class="cod">{{ item.codigo }}</span>{% else %}<span class="desc">{{ item.codigo }}</span>{% endif %}
             {% if aviso %}<span class="aviso-linha">{{ aviso }}</span>{% endif %}
           </td>
           <td class="text-center">
@@ -266,8 +266,8 @@ hx-swap-oob quando saem nessa resposta. As buscas com sugestões usam static/js/
 {% partialdef sugestoes_produto %}
 {% for sugestao in sugestoes %}
   {% with produto=sugestao.produto disponivel=sugestao.disponivel %}
-    <div id="opcao-produto-{{ produto.pk }}" class="sug" role="option" aria-selected="false"{% if disponivel %} data-produto-id="{{ produto.pk }}" data-texto="{{ produto.codigo }} · {{ produto.descricao }}" data-preco="{{ produto.preco|brl }}" data-estoque="{{ produto.estoque|inteiro }}" data-no-pedido="{{ sugestao.no_pedido|inteiro }}"{% else %} aria-disabled="true"{% endif %}>
-      <span class="min-w-0"><b>{{ produto.descricao|realce:busca }}</b><small>{{ produto.codigo|realce:busca }}</small></span>
+    <div id="opcao-produto-{{ produto.pk }}" class="sug" role="option" aria-selected="false"{% if disponivel %} data-produto-id="{{ produto.pk }}" data-texto="{{ produto.codigo }}{% if produto.descricao %} · {{ produto.descricao }}{% endif %}" data-preco="{{ produto.preco|brl }}" data-estoque="{{ produto.estoque|inteiro }}" data-no-pedido="{{ sugestao.no_pedido|inteiro }}"{% else %} aria-disabled="true"{% endif %}>
+      <span class="min-w-0">{% if produto.descricao %}<b>{{ produto.descricao|realce:busca }}</b><small>{{ produto.codigo|realce:busca }}</small>{% else %}<b>{{ produto.codigo|realce:busca }}</b>{% endif %}</span>
       <span class="dir">
         <b class="num">{{ produto.preco|brl }}</b>
         {% if not produto.estoque %}<span class="tag-estoque zero">Sem estoque</span>{% elif not disponivel %}<span class="tag-estoque zero">Todo no pedido</span>{% else %}<span class="tag-estoque{% if disponivel <= 3 %} baixo{% endif %}">{{ disponivel|inteiro }} disponíve{{ disponivel|pluralize:"l,is" }}</span>{% endif %}

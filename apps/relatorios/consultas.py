@@ -31,6 +31,7 @@ from apps.relatorios.periodos import (
 from apps.relatorios.tabelas import Coluna, Tabela
 
 ZERO = Decimal("0.00")
+SEM_MARCA = "(sem marca)"
 _MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 
 
@@ -322,6 +323,8 @@ def produtos(f: Filtros) -> list[dict]:
 
 def marcas(f: Filtros) -> list[dict]:
     linhas = _linhas_de_vendas(f, {"marca": "produto__marca"})
+    for linha in linhas:
+        linha["marca"] = linha["marca"] or SEM_MARCA  # a marca do produto é opcional
     linhas.sort(key=lambda r: (-r["faturamento"], r["marca"]))
     return linhas
 

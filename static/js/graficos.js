@@ -306,7 +306,8 @@
       atual = i;
       barras.forEach(({ barra }, k) => barra.classList.toggle("apagada", k !== i));
       const item = itens[i];
-      preencherCaixa(caixa, `${item.codigo} · ${item.descricao}`, [
+      const titulo = item.descricao ? `${item.codigo} · ${item.descricao}` : item.codigo;
+      preencherCaixa(caixa, titulo, [
         { valor: item.texto, texto: "faturamento líquido" },
         ...item.detalhes.map((detalhe) => ({ texto: detalhe })),
       ]);
